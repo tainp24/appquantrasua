@@ -19,7 +19,7 @@ if 'bill_number' not in st.session_state:
 MENU = {
     "Trà Sữa Truyền Thống": {
         "price": 30000,
-        "image": https://experiences.alma-resort.com/wp-content/uploads/cuisine/in-room/drink-menu/traditional-milk-tea.webp
+        "image": "https://experiences.alma-resort.com/wp-content/uploads/cuisine/in-room/drink-menu/traditional-milk-tea.webp"
     },
     "Trà Sữa Trân Châu Đường Đen": {
         "price": 38000,
