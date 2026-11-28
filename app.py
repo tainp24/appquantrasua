@@ -1,408 +1,220 @@
 import streamlit as st
 import pandas as pd
 from datetime import datetime
-from io import BytesIO
-from html import escape
-import os
 
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import A5
-from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
-from reportlab.lib.enums import TA_CENTER, TA_RIGHT
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-
-# =========================================================
-# CẤU HÌNH
-# =========================================================
+# Cấu hình trang ứng dụng
 st.set_page_config(
-    page_title="Milk Tea POS - Tính tiền",
+    page_title="Hệ Thống Tính Tiền Quán Trà Sữa",
     page_icon="🧋",
     layout="wide"
 )
 
-SHOP_NAME = "MILK TEA HOUSE"
-SHOP_ADDRESS = "Địa chỉ: ........................................"
-SHOP_PHONE = "Điện thoại: ...................................."
-
-# Dán URL ảnh trực tiếp vào image_url.
-# Google Images: mở ảnh gốc -> chuột phải -> Sao chép địa chỉ hình ảnh.
-# Không dùng URL trang kết quả tìm kiếm Google Images.
-MENU = {
-    "Trà sữa truyền thống": {
-        "price": 30000,
-        "image_url": "https://images.unsplash.com/photo-1558857563-b371033873b8?w=700"
-    },
-    "Trà sữa matcha": {
-        "price": 35000,
-        "image_url": "https://images.unsplash.com/photo-1515823064-d6e0c04616a7?w=700"
-    },
-    "Trà sữa socola": {
-        "price": 35000,
-        "image_url": "https://images.unsplash.com/photo-1541658016709-82535e94bc69?w=700"
-    },
-    "Trà đào": {
-        "price": 30000,
-        "image_url": "https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=700"
-    },
-    "Trà vải": {
-        "price": 30000,
-        "image_url": "https://images.unsplash.com/photo-1544145945-f90425340c7e?w=700"
-    },
-    "Trà ô long": {
-        "price": 28000,
-        "image_url": "https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=700"
-    },
-}
-
-SIZE_EXTRA = {"M": 0, "L": 5000, "XL": 10000}
-TOPPINGS = {
-    "Không topping": 0,
-    "Trân châu đen": 5000,
-    "Trân châu trắng": 7000,
-    "Thạch trái cây": 7000,
-    "Pudding trứng": 8000,
-    "Kem cheese": 10000,
-}
-
-# =========================================================
-# SESSION STATE
-# =========================================================
-if "cart" not in st.session_state:
+# Khởi tạo session state lưu trữ giỏ hàng và số hóa đơn
+if 'cart' not in st.session_state:
     st.session_state.cart = []
-if "last_bill" not in st.session_state:
-    st.session_state.last_bill = None
-if "bill_counter" not in st.session_state:
-    st.session_state.bill_counter = 1
+if 'bill_number' not in st.session_state:
+    st.session_state.bill_number = 1001
 
-# =========================================================
-# HÀM TIỆN ÍCH
-# =========================================================
-def money(value):
-    return f"{int(value):,}".replace(",", ".") + " đ"
-
-def add_item(name, size, topping, sugar, ice, quantity, note):
-    base = MENU[name]["price"]
-    unit_price = base + SIZE_EXTRA[size] + TOPPINGS[topping]
-    st.session_state.cart.append({
-        "Tên món": name,
-        "Size": size,
-        "Topping": topping,
-        "Đường": f"{sugar}%",
-        "Đá": f"{ice}%",
-        "Số lượng": int(quantity),
-        "Đơn giá": int(unit_price),
-        "Thành tiền": int(unit_price * quantity),
-        "Ghi chú": note.strip()
-    })
-
-def find_vietnamese_font():
-    candidates = [
-        "/System/Library/Fonts/Supplemental/Arial.ttf",
-        "/Library/Fonts/Arial.ttf",
-        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
-        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
-        "C:/Windows/Fonts/arial.ttf",
-    ]
-    for path in candidates:
-        if os.path.exists(path):
-            return path
-    return None
-
-def create_pdf(bill):
-    buffer = BytesIO()
-doc = SimpleDocTemplate(
-        buffer,
-        pagesize=A5,
-        rightMargin=28,
-        leftMargin=28,
-        topMargin=24,
-        bottomMargin=24
-    )
-
-    font_path = find_vietnamese_font()
-    font_name = "Helvetica"
-    if font_path:
-        try:
-            pdfmetrics.registerFont(TTFont("Vietnamese", font_path))
-            font_name = "Vietnamese"
-        except Exception:
-            pass
-
-    styles = getSampleStyleSheet()
-    title_style = ParagraphStyle(
-        "ShopTitle", parent=styles["Title"], fontName=font_name,
-        fontSize=16, leading=20, alignment=TA_CENTER, spaceAfter=4
-    )
-    center_style = ParagraphStyle(
-        "Center", parent=styles["Normal"], fontName=font_name,
-        fontSize=8, leading=11, alignment=TA_CENTER
-    )
-    normal_style = ParagraphStyle(
-        "NormalVN", parent=styles["Normal"], fontName=font_name,
-        fontSize=8, leading=11
-    )
-    total_style = ParagraphStyle(
-        "Total", parent=styles["Normal"], fontName=font_name,
-        fontSize=11, leading=14, alignment=TA_RIGHT
-    )
-
-    story = [
-        Paragraph(escape(bill["shop_name"]), title_style),
-        Paragraph(escape(bill["shop_address"]), center_style),
-        Paragraph(escape(bill["shop_phone"]), center_style),
-        Spacer(1, 10),
-        Paragraph("<b>HÓA ĐƠN THANH TOÁN</b>", center_style),
-        Spacer(1, 5),
-        Paragraph(f"Mã hóa đơn: {escape(bill['code'])}", normal_style),
-        Paragraph(f"Thời gian: {escape(bill['time'])}", normal_style),
-        Paragraph(f"Khách hàng: {escape(bill['customer'])}", normal_style),
-        Spacer(1, 8),
-    ]
-
-    data = [["Món / tùy chọn", "SL", "Thành tiền"]]
-    for item in bill["items"]:
-        detail = (
-            f"{item['Tên món']} - Size {item['Size']}<br/>"
-            f"{item['Topping']} | Đường {item['Đường']} | Đá {item['Đá']}"
-        )
-        if item["Ghi chú"]:
-            detail += f"<br/>Ghi chú: {escape(item['Ghi chú'])}"
-        data.append([
-            Paragraph(detail, normal_style),
-            str(item["Số lượng"]),
-            money(item["Thành tiền"])
-        ])
-
-    table = Table(data, colWidths=[220, 28, 75], repeatRows=1)
-    table.setStyle(TableStyle([
-        ("FONTNAME", (0, 0), (-1, -1), font_name),
-        ("FONTSIZE", (0, 0), (-1, -1), 8),
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#EFE6DD")),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.HexColor("#49372B")),
-        ("GRID", (0, 0), (-1, -1), 0.35, colors.HexColor("#D8CEC5")),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"),
-        ("ALIGN", (1, 1), (1, -1), "CENTER"),
-        ("ALIGN", (2, 1), (2, -1), "RIGHT"),
-        ("LEFTPADDING", (0, 0), (-1, -1), 5),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-        ("TOPPADDING", (0, 0), (-1, -1), 5),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-    ]))
-    story.extend([
-        table,
-        Spacer(1, 10),
-        Paragraph(f"Tạm tính: {money(bill['subtotal'])}", total_style),
-        Paragraph(f"Giảm giá: {money(bill['discount'])}", total_style),
-        Paragraph(f"<b>TỔNG THANH TOÁN: {money(bill['total'])}</b>", total_style),
-        Spacer(1, 14),
-        Paragraph("Cảm ơn quý khách và hẹn gặp lại!", center_style),
-    ])
-    doc.build(story)
-    buffer.seek(0)
-    return buffer.getvalue()
-
-def create_printable_html(bill):
-    rows = ""
-    for item in bill["items"]:
-        rows += f"""
-        <tr>
-          <td>{escape(item['Tên món'])}<br>
-          <small>Size {escape(item['Size'])} · {escape(item['Topping'])}<br>
-          Đường {escape(item['Đường'])} · Đá {escape(item['Đá'])}</small></td>
-          <td style="text-align:center">{item['Số lượng']}</td>
-          <td style="text-align:right">{money(item['Thành tiền'])}</td>
-        </tr>"""
-    return f"""<!doctype html>
-<html lang="vi"><head><meta charset="utf-8">
-<title>Hóa đơn {escape(bill['code'])}</title>
-<style>
-body{{font-family:Arial,sans-serif;max-width:420px;margin:20px auto;color:#222}}
-h2,p{{text-align:center;margin:5px}}
-table{{width:100%;border-collapse:collapse;margin-top:18px}}
-th,td{{border-bottom:1px solid #ddd;padding:8px 4px;text-align:left;vertical-align:top}}
-th{{background:#f4eee8}} .right{{text-align:right}} .total{{font-size:19px;font-weight:bold}}
-small{{color:#555}} .print{{margin-top:18px;padding:10px 18px}}
-@media print{{.print{{display:none}} body{{margin:0 auto}}}}
-</style></head><body>
-<h2>{escape(bill['shop_name'])}</h2>
-<p>{escape(bill['shop_address'])}</p><p>{escape(bill['shop_phone'])}</p>
-<hr><h3 style="text-align:center">HÓA ĐƠN THANH TOÁN</h3>
-<p>Mã: {escape(bill['code'])}</p><p>{escape(bill['time'])}</p>
-<p>Khách hàng: {escape(bill['customer'])}</p>
-<table><thead><tr><th>Món</th><th>SL</th><th class="right">Tiền</th></tr></thead>
-<tbody>{rows}</tbody></table>
-<p class="right">Tạm tính: {money(bill['subtotal'])}</p>
-<p class="right">Giảm giá: {money(bill['discount'])}</p>
-<p class="right total">TỔNG: {money(bill['total'])}</p>
-<hr><p>Cảm ơn quý khách và hẹn gặp lại!</p>
-<button class="print" onclick="window.print()">In hóa đơn</button>
-</body></html>"""
-
-# =========================================================
-# GIAO DIỆN
-# =========================================================
-st.markdown("""
-<style>
-.stApp {background-color: #FFFDF9;}
-h1, h2, h3 {color: #543D2E;}
-div[data-testid="stMetric"] {
-    background: #F5EDE5; padding: 14px; border-radius: 12px;
+# Danh mục thực đơn & đường liên kết hình ảnh trực tuyến
+MENU = {
+    "Trà Sữa Truyền Thống": {
+        "price": 30000,
+        "image": "https://images.unsplash.com/photo-1558857563-b371033873b8?w=600&auto=format&fit=crop"
+    },
+    "Trà Sữa Trân Châu Đường Đen": {
+        "price": 38000,
+        "image": "https://images.unsplash.com/photo-1541658016709-82535e94bc69?w=600&auto=format&fit=crop"
+    },
+    "Trà Đào Cam Sả": {
+        "price": 35000,
+        "image": "https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=600&auto=format&fit=crop"
+    },
+    "Matcha Latte Đậu Đỏ": {
+        "price": 42000,
+        "image": "https://images.unsplash.com/photo-1536256263959-770b48d82b0a?w=600&auto=format&fit=crop"
+    },
+    "Trà Vải Nhiệt Đới": {
+        "price": 37000,
+        "image": "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=600&auto=format&fit=crop"
+    }
 }
-</style>
-""", unsafe_allow_html=True)
 
-st.title("🧋 MILK TEA HOUSE")
-st.caption("Hệ thống gọi món · tính tiền · xuất hóa đơn")
+SIZES = {
+    "Size S": 0,
+    "Size M (+5,000đ)": 5000,
+    "Size L (+10,000đ)": 10000
+}
 
-with st.sidebar:
-    st.header("⚙️ Thông tin cửa hàng")
-    shop_name = st.text_input("Tên quán", SHOP_NAME)
-    shop_address = st.text_input("Địa chỉ", SHOP_ADDRESS)
-    shop_phone = st.text_input("Điện thoại", SHOP_PHONE)
-    st.divider()
-    page = st.radio(
-        "Điều hướng",
-        ["Bán hàng", "Hóa đơn gần nhất", "Cài đặt hình ảnh"]
+TOPPINGS = {
+    "Trân châu đen (+5.000đ)": 5000,
+    "Trân châu trắng (+7.000đ)": 7000,
+    "Pudding trứng (+8.000đ)": 8000,
+    "Kem Cheese (+10.000đ)": 10000,
+    "Thạch dừa (+5.000đ)": 5000
+}
+
+SUGAR_LEVELS = ["100% (Chuẩn)", "70%", "50%", "30%", "0% (Không đường)"]
+ICE_LEVELS = ["100% (Chuẩn)", "70%", "50%", "30%", "0% (Không đá)"]
+
+# Giao diện chính
+st.title("🧋 Hệ Thống Quản Lý & Tính Tiền Quán Trà Sữa")
+st.markdown("---")
+
+col_menu, col_bill = st.columns([3, 2])
+
+# ----- CỘT TRÁI: THỰC ĐƠN VÀ TÙY CHỌN -----
+with col_menu:
+    st.subheader("📋 Chọn Món & Tùy Chọn")
+    
+    drink_name = st.selectbox("Chọn loại nước:", list(MENU.keys()))
+    selected_drink = MENU[drink_name]
+    
+    # Hiển thị hình ảnh nước uống
+    st.image(
+        selected_drink["image"], 
+        caption=f"{drink_name} - Giá gốc: {selected_drink['price']:,} VNĐ", 
+        use_container_width=True
     )
+    
+    col_opt1, col_opt2 = st.columns(2)
+    with col_opt1:
+        size_choice = st.selectbox("Size:", list(SIZES.keys()))
+        sugar_choice = st.selectbox("Mức đường (%):", SUGAR_LEVELS)
+        quantity = st.number_input("Số lượng:", min_value=1, value=1, step=1)
+        
+    with col_opt2:
+        ice_choice = st.selectbox("Mức đá (%):", ICE_LEVELS)
+        toppings_chosen = st.multiselect("Thêm Topping:", list(TOPPINGS.keys()))
 
-# =========================================================
-# BÁN HÀNG
-# =========================================================
-if page == "Bán hàng":
-    st.subheader("1. Chọn thức uống")
+    # Tính toán đơn giá từng ly
+    base_price = selected_drink["price"]
+    size_price = SIZES[size_choice]
+    topping_price = sum(TOPPINGS[t] for t in toppings_chosen)
+    
+    unit_total = base_price + size_price + topping_price
+    item_total = unit_total * quantity
 
-    product_cols = st.columns(3)
-    product_names = list(MENU.keys())
-    for idx, name in enumerate(product_names):
-        with product_cols[idx % 3]:
-            st.image(MENU[name]["image_url"], use_container_width=True)
-            st.markdown(f"**{name}**")
-            st.write(money(MENU[name]["price"]))
+    st.markdown(f"### **Thành tiền món:** `{item_total:,} VNĐ`")
 
-    st.divider()
-    st.subheader("2. Tùy chỉnh món")
+    if st.button("➕ Thêm vào hóa đơn", type="primary", use_container_width=True):
+        st.session_state.cart.append({
+            "name": drink_name,
+            "size": size_choice.split(" ")[1],
+            "sugar": sugar_choice.split(" ")[0],
+            "ice": ice_choice.split(" ")[0],
+            "toppings": ", ".join([t.split(" (")[0] for t in toppings_chosen]) if toppings_chosen else "Không",
+            "unit_price": unit_total,
+            "quantity": quantity,
+            "subtotal": item_total
+        })
+        st.toast(f"Đã thêm {quantity}x {drink_name} vào giỏ hàng!", icon="✅")
 
-    with st.form("add_to_cart_form", clear_on_submit=False):
-        customer = st.text_input("Tên khách hàng", value="Khách lẻ")
-        c1, c2 = st.columns(2)
-        with c1:
-            drink = st.selectbox("Loại nước", product_names)
-            size = st.selectbox("Size", list(SIZE_EXTRA.keys()))
-            topping = st.selectbox("Topping", list(TOPPINGS.keys()))
-        with c2:
-            sugar = st.select_slider(
-                "Đường (%)", options=[0, 25, 50, 75, 100], value=100
-            )
-            ice = st.select_slider(
-                "Đá (%)", options=[0, 25, 50, 75, 100], value=100
-            )
-            quantity = st.number_input(
-                "Số lượng", min_value=1, max_value=50, value=1, step=1
-            )
-        note = st.text_input("Ghi chú (nếu có)")
-        add_clicked = st.form_submit_button(
-            "➕ THÊM VÀO GIỎ", type="primary", use_container_width=True
-        )
-
-        if add_clicked:
-            add_item(
-                drink, size, topping, sugar, ice, quantity, note
-            )
-            st.session_state.current_customer = customer.strip() or "Khách lẻ"
-            st.success(f"Đã thêm {quantity} × {drink} vào giỏ hàng.")
-
-    st.divider()
-    st.subheader("3. Giỏ hàng")                    "time": now.strftime("%d/%m/%Y %H:%M:%S"),
-                    "customer": st.session_state.get("current_customer", "Khách lẻ"),
-                    "shop_name": shop_name,
-                    "shop_address": shop_address,
-                    "shop_phone": shop_phone,
-                    "items": [dict(x) for x in st.session_state.cart],
-                    "subtotal": subtotal,
-                    "discount": discount,
-                    "total": total,
-                }
-                st.session_state.last_bill = bill
-                st.session_state.bill_counter += 1
-                st.session_state.cart = []
-                st.success("Đã tạo hóa đơn. Mở mục 'Hóa đơn gần nhất' để tải hoặc in.")
-                st.rerun()
-        with b2:
-            if st.button("🗑️ XÓA GIỎ HÀNG", use_container_width=True):
-                st.session_state.cart = []
-                st.rerun()
+# ----- CỘT PHẢI: CHI TIẾT HÓA ĐƠN & IN BILL -----
+with col_bill:
+    st.subheader(f"🧾 Hóa Đơn Bán Hàng (#{st.session_state.bill_number})")
+    
+    if not st.session_state.cart:
+        st.info("Chưa có món nào trong hóa đơn hiện tại.")
     else:
-        st.info("Chưa có món trong giỏ hàng. Hãy chọn đồ uống ở phía trên.")
-
-# =========================================================
-# HÓA ĐƠN GẦN NHẤT
-# =========================================================
-elif page == "Hóa đơn gần nhất":
-    st.subheader("🧾 Hóa đơn gần nhất")
-    bill = st.session_state.last_bill
-    if bill:
-        st.markdown(f"**{bill['shop_name']}**")
-        st.write(f"Mã hóa đơn: {bill['code']} · {bill['time']}")
-        st.write(f"Khách hàng: {bill['customer']}")
-        st.dataframe(pd.DataFrame(bill["items"]), use_container_width=True,
-                     hide_index=True)
-        st.metric("TỔNG THANH TOÁN", money(bill["total"]))
-
-        pdf_bytes = create_pdf(bill)
-        st.download_button(
-            "📄 TẢI HÓA ĐƠN PDF",
-            data=pdf_bytes,
-            file_name=f"{bill['code']}.pdf",
-            mime="application/pdf",
-            type="primary",
+        df_cart = pd.DataFrame(st.session_state.cart)
+        st.dataframe(
+            df_cart[["name", "size", "toppings", "quantity", "subtotal"]],
+            column_config={
+                "name": "Tên món",
+                "size": "Size",
+                "toppings": "Topping",
+                "quantity": "SL",
+                "subtotal": "Thành tiền"
+            },
+            hide_index=True,
             use_container_width=True
         )
 
-        html_bill = create_printable_html(bill)
+        total_bill = sum(item["subtotal"] for item in st.session_state.cart)
+        st.markdown(f"## **TỔNG TIỀN: {total_bill:,} VNĐ**")
+
+        if st.button("🗑️ Xóa hóa đơn làm lại", use_container_width=True):
+            st.session_state.cart = []
+            st.rerun()
+
+        st.markdown("---")
+        st.subheader("🖨️ Xuất File & Kết Nối Máy In")
+
+        # 1. Tạo File Dạng Text cho máy in POS (Khổ 80mm)
+        now_str = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
+        receipt_text = f"{'QUÁN TRÀ SỮA BOBBA TEA':^40}\n"
+        receipt_text += f"{'Đ/c: 123 Đường ABC, Q.1, TP.HCM':^40}\n"
+        receipt_text += f"{'SĐT: 0909 123 456':^40}\n"
+        receipt_text += "=" * 40 + "\n"
+        receipt_text += f"HÓA ĐƠN BÁN HÀNG - #{st.session_state.bill_number}\n"
+        receipt_text += f"Thời gian: {now_str}\n"
+        receipt_text += "-" * 40 + "\n"
+        receipt_text += f"{'Tên món':<18}{'SL':<4}{'Đ.Giá':<8}{'T.Tiền':>10}\n"
+        receipt_text += "-" * 40 + "\n"
+
+        for item in st.session_state.cart:
+            name_line = f"{item['name']} ({item['size']})"
+            receipt_text += f"{name_line:<40}\n"
+            receipt_text += f" + {item['sugar']} Đường | {item['ice']} Đá\n"
+            if item['toppings'] != "Không":
+                receipt_text += f" + Topping: {item['toppings']}\n"
+            receipt_text += f"{'':<18}{item['quantity']:<4}{item['unit_price']:<8,}{item['subtotal']:>10,}\n"
+
+        receipt_text += "=" * 40 + "\n"
+        receipt_text += f"TỔNG CỘNG: {total_bill:>28,} VNĐ\n"
+        receipt_text += "=" * 40 + "\n"
+        receipt_text += f"{'Cảm ơn quý khách & Hẹn gặp lại!':^40}\n"
+
+        # Nút xuất file hoá đơn (.txt)
         st.download_button(
-            "🖨️ TẢI HÓA ĐƠN HTML ĐỂ IN",
-            data=html_bill.encode("utf-8"),
-            file_name=f"{bill['code']}.html",
-            mime="text/html",
+            label="📥 Tải file Hóa Đơn (.txt) cho máy in POS",
+            data=receipt_text,
+            file_name=f"bill_{st.session_state.bill_number}.txt",
+            mime="text/plain",
             use_container_width=True
         )
-        st.caption(
-            "Mở file HTML bằng trình duyệt rồi nhấn 'In hóa đơn' "
-            "hoặc Ctrl/Cmd + P để chọn máy in."
-        )
-    else:
-        st.info("Chưa có hóa đơn. Hãy tạo đơn hàng và thanh toán trước.")
 
-# =========================================================
-# CÀI ĐẶT ẢNH
-# =========================================================
-elif page == "Cài đặt hình ảnh":
-    st.subheader("🖼️ Cài đặt hình ảnh sản phẩm")
-    st.write(
-        "Bạn có thể thay ảnh mẫu bằng đường dẫn ảnh trực tiếp lấy từ Google Images. "
-        "Mở Google Images, chọn ảnh, mở ảnh gốc trong tab mới rồi sao chép địa chỉ ảnh."
-    )
-    st.warning(
-        "Hãy dùng URL trực tiếp kết thúc bằng .jpg, .png hoặc .webp nếu có. "
-        "Không dán URL trang tìm kiếm Google hoặc URL trang web chứa ảnh."
-    )
+        # 2. Khung xem trước & Nút kích hoạt máy in trình duyệt
+        st.markdown("#### Khung xem trước hóa đơn in:")
+        receipt_html = f"""
+        <div id="printableArea" style="font-family: monospace; width: 300px; padding: 12px; border: 1px dashed #333; background: #fff; margin: auto;">
+            <h3 style="text-align: center; margin: 4px 0;">BOBBA TEA</h3>
+            <p style="text-align: center; font-size: 11px; margin: 0;">Đơn hàng: #{st.session_state.bill_number}</p>
+            <p style="text-align: center; font-size: 10px; margin: 0 0 8px 0;">{now_str}</p>
+            <hr style="border-top: 1px dashed #000;">
+            <table style="width: 100%; font-size: 11px; border-collapse: collapse;">
+        """
+        for item in st.session_state.cart:
+            receipt_html += f"""
+                <tr>
+                    <td colspan="2"><b>{item['name']}</b> ({item['size']})</td>
+                </tr>
+                <tr style="font-size: 10px; color: #444;">
+                    <td colspan="2">Đường: {item['sugar']} | Đá: {item['ice']}<br>Top: {item['toppings']}</td>
+                </tr>
+                <tr>
+                    <td>{item['quantity']} x {item['unit_price']:,}đ</td>
+                    <td style="text-align: right;">{item['subtotal']:,}đ</td>
+                </tr>
+                <tr><td colspan="2"><hr style="border-top: 1px dotted #ccc; margin: 2px 0;"></td></tr>
+            """
+        
+        receipt_html += f"""
+            </table>
+            <hr style="border-top: 1px dashed #000;">
+            <h3 style="text-align: right; margin: 6px 0;">Tổng: {total_bill:,} VNĐ</h3>
+            <p style="text-align: center; font-size: 10px; margin-top: 10px;">Xin cảm ơn quý khách!</p>
+        </div>
+        <br>
+        <button onclick="window.print()" style="width: 100%; padding: 10px; background-color: #28a745; color: white; border: none; border-radius: 5px; font-weight: bold; cursor: pointer;">
+            🖨️ In Hóa Đơn Trực Tiếp
+        </button>
+        """
 
-    for name, details in MENU.items():
-        with st.expander(name):
-            new_url = st.text_input(
-                f"URL hình ảnh - {name}",
-                value=details["image_url"],
-                key=f"image_{name}"
-            )
-            if new_url.strip():
-                st.image(new_url.strip(), width=220)
-                st.code(f'"{name}": {{\n    "price": {details["price"]},\n    "image_url": "{new_url.strip()}"\n}}', language="python")
-    st.caption(
-        "Sao chép đoạn cấu hình đã chỉnh sửa và thay thế mục tương ứng trong biến MENU "
-        "ở đầu file app.py để lưu ảnh cố định."
-    )
+        st.components.v1.html(receipt_html, height=420, scrolling=True)
 
-st.divider()
-st.caption("Milk Tea POS · Bản demo Streamlit. Dữ liệu giỏ hàng/hóa đơn lưu trong phiên chạy.")
+        if st.button("✅ Hoàn tất đơn hàng & Tạo bill mới", use_container_width=True):
+            st.session_state.bill_number += 1
+            st.session_state.cart = []
+            st.success("Đã hoàn tất thanh toán!")
+            st.rerun()
