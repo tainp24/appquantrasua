@@ -23,19 +23,19 @@ MENU = {
     },
     "Trà Sữa Trân Châu Đường Đen": {
         "price": 38000,
-        "image": "https://images.unsplash.com/photo-1595981267035-7b04ca84a82d?w=600&auto=format&fit=crop"
+        "image": "https://store.longphuong.vn/wp-content/uploads/2022/09/tra-sua-tran-chau-duong-den.jpg"
     },
     "Trà Đào Cam Sả": {
         "price": 35000,
-        "image": "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=600&auto=format&fit=crop"
+        "image": "https://dayphache.edu.vn/wp-content/uploads/2024/06/cach-lam-tra-dao.jpg"
     },
     "Matcha Latte Đậu Đỏ": {
         "price": 42000,
-        "image": "https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=600&auto=format&fit=crop"
+        "image": "https://thecoffeeholic.vn/storage/photos/2/H2M/Milkshake/2.jpg"
     },
     "Trà Vải Nhiệt Đới": {
         "price": 37000,
-        "image": "https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=600&auto=format&fit=crop"
+        "image": "https://bizweb.dktcdn.net/thumb/grande/100/025/663/files/tra-vai-bac-ha-02.jpg?v=1597977274652"
     }
 }
 
