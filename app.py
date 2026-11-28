@@ -15,27 +15,27 @@ if 'cart' not in st.session_state:
 if 'bill_number' not in st.session_state:
     st.session_state.bill_number = 1001
 
-# Danh mục thực đơn & đường liên kết hình ảnh trực tuyến
+# Danh mục thực đơn & đường liên kết hình ảnh trực tuyến chuẩn món
 MENU = {
     "Trà Sữa Truyền Thống": {
         "price": 30000,
-        "image": "https://images.unsplash.com/photo-1558857563-b371033873b8?w=600&auto=format&fit=crop"
+        "image": "https://images.unsplash.com/photo-1525385133512-2f3bdd039054?w=600&auto=format&fit=crop"
     },
     "Trà Sữa Trân Châu Đường Đen": {
         "price": 38000,
-        "image": "https://images.unsplash.com/photo-1541658016709-82535e94bc69?w=600&auto=format&fit=crop"
+        "image": "https://images.unsplash.com/photo-1595981267035-7b04ca84a82d?w=600&auto=format&fit=crop"
     },
     "Trà Đào Cam Sả": {
         "price": 35000,
-        "image": "https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=600&auto=format&fit=crop"
+        "image": "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=600&auto=format&fit=crop"
     },
     "Matcha Latte Đậu Đỏ": {
         "price": 42000,
-        "image": "https://images.unsplash.com/photo-1536256263959-770b48d82b0a?w=600&auto=format&fit=crop"
+        "image": "https://images.unsplash.com/photo-1576092768241-dec231879fc3?w=600&auto=format&fit=crop"
     },
     "Trà Vải Nhiệt Đới": {
         "price": 37000,
-        "image": "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?w=600&auto=format&fit=crop"
+        "image": "https://images.unsplash.com/photo-1556679343-c7306c1976bc?w=600&auto=format&fit=crop"
     }
 }
 
@@ -69,7 +69,7 @@ with col_menu:
     drink_name = st.selectbox("Chọn loại nước:", list(MENU.keys()))
     selected_drink = MENU[drink_name]
     
-    # Hiển thị hình ảnh nước uống
+    # Hiển thị hình ảnh nước uống tương ứng
     st.image(
         selected_drink["image"], 
         caption=f"{drink_name} - Giá gốc: {selected_drink['price']:,} VNĐ", 
